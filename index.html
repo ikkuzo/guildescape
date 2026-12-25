@@ -115,6 +115,24 @@
 @keyframes endband14{from{transform:scaleX(.12);opacity:0}to{transform:scaleX(1);opacity:1}}
 @media(prefers-reduced-motion:reduce){.poster13 .paper-rain14 i,.poster13 .poster-paper,#endCurtain14 .end-band14{animation:none!important}.poster13 .paper-rain14{display:none}}
 </style>
+<style id="mobileBoard15">
+/* Keep the desktop-style paper grid on narrow touch screens. */
+@media(max-width:700px){
+ .jobs.parchment-board{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px;border-width:5px;}
+ .parchment-board .job:not(.priorityjob):not(.boss):not(.mid){height:184px;min-height:184px;max-height:184px;padding:20px 8px 8px;min-width:0;}
+ .parchment-board .job:not(.priorityjob):not(.boss):not(.mid) .quest-top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 5px;align-items:center;}
+ .parchment-board .job:not(.priorityjob):not(.boss):not(.mid) .ico{grid-row:1/3;width:29px;height:29px;font-size:19px;margin:0;}
+ .parchment-board .job:not(.priorityjob):not(.boss):not(.mid) .pill{justify-self:start;font-size:10px;padding:2px 4px;line-height:1.2;max-width:100%;}
+ .parchment-board .job:not(.priorityjob):not(.boss):not(.mid) .stars{font-size:11px;line-height:1.15;margin:0;white-space:nowrap;}
+ .parchment-board .job:not(.priorityjob):not(.boss):not(.mid) h3{font-size:14px;line-height:1.3;margin:5px 0 4px;}
+ .parchment-board .job:not(.priorityjob):not(.boss):not(.mid) p{font-size:11px;line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;margin:0 0 4px;}
+ .parchment-board .job:not(.priorityjob):not(.boss):not(.mid) .bottom{font-size:10px;line-height:1.2;flex-wrap:wrap;gap:3px;}
+ .parchment-board .job:not(.priorityjob):not(.boss):not(.mid) .bottom span{min-width:0;overflow-wrap:anywhere;}
+ .parchment-board .job.priorityjob,.parchment-board .job.boss,.parchment-board .job.mid,.parchment-board>p{grid-column:1/-1;}
+}
+@media(min-width:540px) and (max-width:700px){.jobs.parchment-board{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(max-width:360px){.jobs.parchment-board{gap:7px;padding:7px;border-width:4px;}.parchment-board .job:not(.priorityjob):not(.boss):not(.mid){padding-left:6px;padding-right:6px;height:196px;min-height:196px;max-height:196px;}}
+</style>
 </head><body>
 <div id="intro" class="intro"><div id="cover" class="cover"></div></div>
 <div id="game" class="hidden"><div class="sticky12"><header class="top"><div class="brand"><small>HACHA-MECHA GUILD</small>ハチャメチャな依頼だらけのギルドからの脱出</div><div class="timebox"><small>依頼者来訪まで</small><div id="timer" class="time">20:00</div></div><div class="actions"><button id="soundBtn" class="small">音 ON</button><button id="logBtn" class="small">手帳</button></div></header><div class="timerbar"><div id="timerfill" style="width:100%"></div></div></div><main class="main"><div class="status"><div class="quota"><div class="eyebrow">本日のノルマ</div><b id="quota">0 / 30</b><div id="marks" class="marks"></div></div><div class="notice" id="notice"><b>受付嬢 ミミ</b>「どの依頼から片付ける？　得意なものを選んでね！」</div></div><section id="reception"></section><section id="bagpanel" class="hidden"></section><section id="board"></section><section id="puzzle" class="hidden"></section></main></div>
@@ -940,6 +958,42 @@ let ending14=false;
 const bgm14Old=setBgm11;setBgm11=function(mode){if(!ending14)bgm14Old(mode);};
 function bell14(){if(!sound)return;initAudio();for(let delay of [0,1.05]){for(let [f,d,v] of [[392,1.6,.11],[784,1.3,.064],[941,1.1,.047],[1568,.75,.029],[2105,.4,.018]])tone12(f,d,v,'sine',delay);}}
 const finish14Old=finish;finish=function(win){if(S.ended)return;if(S.remaining>0)return finish14Old(win);S.ended=true;ending14=true;clearInterval(ticker);stopMusic();clearTimeout(flashTimer12);timeFlash12.classList.add('hidden');drag?.ghost?.remove();drag=null;vdrag?.ghost?.remove();vdrag=null;cancelAnimationFrame(frame);active=null;reviewing=null;returnActive=null;handlers={};closeModal();$('toast').classList.add('hidden');dock8.classList.add('hidden');endCurtain14.classList.remove('hidden');bell14();let session=S;setTimeout(()=>{if(S!==session){ending14=false;endCurtain14.classList.add('hidden');return;}endCurtain14.classList.add('hidden');$('game').classList.add('hidden');$('intro').classList.remove('hidden');ending14=false;result(win);window.scrollTo(0,0);if(win&&sound)setBgm11(4);},3400);};
+
+
+// Ver.15: edge scrolling for the existing item and puzzle drag systems.
+// A frame loop keeps scrolling even when a finger remains stationary at an edge.
+let edgeDrag15=null, edgeFrame15=0, edgeTime15=0;
+function edgeHeld15(){return vdrag?.ghost?vdrag:drag?.ghost?drag:null;}
+function stopEdge15(){if(edgeFrame15)cancelAnimationFrame(edgeFrame15);edgeFrame15=0;edgeDrag15=null;edgeTime15=0;}
+function edgeStep15(t){
+ edgeFrame15=0;
+ const held=edgeHeld15(),p=edgeDrag15;
+ if(!held||!p||held.pid!==p.pid||S?.ended){stopEdge15();return;}
+ const dt=edgeTime15?Math.min(34,t-edgeTime15):16.7;edgeTime15=t;
+ const hit=document.elementFromPoint(p.x,p.y), overlay=$('overlay'), modal=$('modal');
+ const inModal=overlay&&!overlay.classList.contains('hidden');
+ const root=document.scrollingElement, scroller=inModal?modal:root;
+ if(scroller){
+  let top=0,bottom=window.innerHeight;
+  if(inModal){let r=modal.getBoundingClientRect();top=Math.max(0,r.top);bottom=Math.min(bottom,r.bottom);}
+  else {let sticky=document.querySelector('.sticky12')?.getBoundingClientRect();if(sticky&&sticky.top<=1)top=Math.max(0,sticky.bottom);}
+  // Do not scroll away from a fixed delivery target when the finger is on it.
+  const fixedTarget=hit?.closest('.sticky12 [data-vdrop],#deliveryDock8 [data-vdrop]');
+  const dock=typeof dock8!=='undefined'&&!dock8.classList.contains('hidden')?dock8:null;
+  if(dock&&!inModal)bottom=Math.min(bottom,dock.getBoundingClientRect().top);
+  const band=Math.max(32,Math.min(88,(bottom-top)*.22));
+  let v=0;
+  if(!fixedTarget&&p.y<top+band)v=-Math.min(1,Math.max(0,(top+band-p.y)/band));
+  else if(!fixedTarget&&p.y>bottom-band)v=Math.min(1,Math.max(0,(p.y-bottom+band)/band));
+  if(v){const dy=Math.sign(v)*(2+16*Math.abs(v)**1.5)*dt/16.7;scroller.scrollTop+=dy;}
+  // Refresh the landing highlight after the document has moved beneath a held tile.
+  if(drag?.ghost){document.querySelectorAll('.dragover').forEach(e=>e.classList.remove('dragover'));document.elementFromPoint(p.x,p.y)?.closest('#playarea [data-drop]')?.classList.add('dragover');}
+ }
+ edgeFrame15=requestAnimationFrame(edgeStep15);
+}
+document.addEventListener('pointermove',e=>{const held=edgeHeld15();if(!held||held.pid!==e.pointerId)return;edgeDrag15={pid:e.pointerId,x:e.clientX,y:e.clientY};if(!edgeFrame15){edgeTime15=0;edgeFrame15=requestAnimationFrame(edgeStep15);}},{passive:true});
+for(const ev of ['pointerup','pointercancel'])document.addEventListener(ev,e=>{if(edgeDrag15?.pid===e.pointerId)stopEdge15();});
+window.addEventListener('blur',stopEdge15);
 
 showTitle();
 </script></body></html>
